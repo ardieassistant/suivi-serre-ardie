@@ -444,7 +444,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           <h2 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="clipboard-check" class="w-5 h-5 text-teal-700"></i>Pointage des effectifs</h2>
           <span id="pointage-date-pill" class="text-xs font-black px-2 py-1 rounded bg-teal-100 text-teal-900">—</span>
         </div>
-        <p class="text-sm text-slate-700">Deux chiffres par serre suffisent : <b>combien de plants sont dans la serre</b> et <b>combien sont sous surveillance</b>. Le reste (culture saine, pertes cumulées) est calculé et enregistré à la date choisie. À faire <b>avant</b> de commencer les transferts.</p>
+        <p class="text-sm text-slate-700">Deux chiffres par serre suffisent : <b>combien de plants sont dans la serre</b> et <b>combien sont sous surveillance</b>. À la validation, l'application <b>clôture les lots en cours</b> avec la mention « <b>Nouvelle répartition des lots</b> », <b>ouvre un nouveau lot</b> dans chaque serre pointée à l'effectif que vous venez de saisir, et crée un <b>relevé « En cours »</b> avec le nombre sous surveillance. Les plants déjà saisis après le comptage sont conservés.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
           <div><label class="lbl" for="pt-date">Date du pointage</label><input type="date" id="pt-date" class="inp" onchange="chargerPointageJour()"></div>
           <div class="flex items-end"><button type="button" onclick="chargerPointageJour()" class="btn-sm bg-teal-800 text-white w-full"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Actualiser la comparaison</button></div>
@@ -459,6 +459,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           <button type="button" onclick="chargerPointageJour()" class="text-xs font-bold text-teal-800 underline">Actualiser</button>
         </div>
         <div id="pt-compare" class="overflow-x-auto"><p class="text-sm text-slate-500">Chargement…</p></div>
+        <div id="pt-lots" class="mt-2"></div>
         <p class="text-xs text-slate-600 mt-2"><b>Déclaré</b> = le dernier pointage saisi. <b>Calculé</b> = ce que disent les relevés, sorties et transferts déjà enregistrés dans la feuille. Un écart vient des transferts déjà faits dont les nombres ou les dates ont été perdus : le pointage du jour le remet d'aplomb, sans rien effacer. Les deux colonnes restent affichées : l'application n'impose jamais un chiffre.</p>
       </div>
 
@@ -1046,7 +1047,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
   <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] max-w-[92vw] px-4 py-3 rounded-xl shadow-lg text-base font-bold text-white"></div>
 
   <script>
-  const APP_VERSION = '3.9.7';     // ← doit correspondre au Code.gs déployé
+  const APP_VERSION = '3.9.8';     // ← doit correspondre au Code.gs déployé
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzxKJOSQxtaL7Pc5qyCA1tytnFjImffwT__8oeN-quJZgTU1D-Eamy1mqUVl7nU0dPmA/exec";
   const LOGO_CANDIDATES = ['logo.png', 'icon-192.png'];
   let LOGO = { src: null, data: null };
@@ -2452,11 +2453,37 @@ async function printPotLabels() {
           </div>
         </div>
         <p class="text-[11px] text-slate-700 mt-1" id="pt-apercu-${idx}">—</p>
+        <label class="flex items-start gap-2 text-[11px] text-slate-800 mt-1">
+          <input type="checkbox" id="pt-surv-reinit-${idx}" checked class="mt-0.5 w-4 h-4">
+          <span><b>La surveillance est reprise en cours</b> : les plants déjà notés « En cours » après ce comptage sont conservés, le reste du nombre saisi est reporté dans un nouveau relevé. (Si un plant a été sauvé ou est mort depuis, il ne sera pas compté deux fois.)</span>
+        </label>
+        <label class="flex items-start gap-2 text-[11px] text-slate-800">
+          <input type="checkbox" id="pt-morts-reinit-${idx}" class="mt-0.5 w-4 h-4">
+          <span><b>Remettre les pertes du jour à zéro</b> : à cocher si les pertes ont été saisies une première fois avec un mauvais chiffre — la ligne reste dans l'historique, marquée « Remplacé par le pointage ».</span>
+        </label>
         <button type="button" class="btn-sm bg-teal-800 text-white w-full mt-1" onclick="enregistrerPointage('${esc(x.serre)}', ${idx})">
           <i data-lucide="check" class="w-4 h-4"></i>Enregistrer le pointage
         </button>
       </div>`).join('') || '<p class="text-sm text-slate-600">Aucun lot en cours.</p>';
     majPointageLigne();
+
+    /* les lots : ce qui est ouvert, ce qui a été clôturé par une répartition */
+    const boxLots = $('pt-lots');
+    if (boxLots) {
+      const enc = (p.lots_en_cours || []).filter(l => l.statut === 'EN_COURS');
+      const cls = (p.lots_clotures || []);
+      boxLots.innerHTML = `
+        <p class="text-xs font-black uppercase text-slate-700 mt-1">Lots en cours</p>
+        <table class="w-full text-[11px] border-collapse mb-1">
+          <thead><tr class="bg-slate-100 text-slate-700"><th class="border p-1 text-left">Lot</th><th class="border p-1 text-left">Serre</th><th class="border p-1 text-right">Effectif</th><th class="border p-1 text-left">Depuis</th></tr></thead>
+          <tbody>${enc.map(l => `<tr><td class="border p-1 font-mono whitespace-nowrap" style="width:38%">${esc(l.id)}</td><td class="border p-1 whitespace-nowrap">${esc(l.serre)}</td><td class="border p-1 text-right font-black">${esc(l.initial)}</td><td class="border p-1 whitespace-nowrap">${esc(l.debut || '')}</td></tr>`).join('') || '<tr><td class="border p-1 text-slate-500" colspan="4">Aucun lot en cours.</td></tr>'}</tbody>
+        </table>
+        ${cls.length ? `<p class="text-xs font-black uppercase text-slate-700 mt-1">Derniers lots clôturés</p>
+        <table class="w-full text-[11px] border-collapse">
+          <thead><tr class="bg-slate-100 text-slate-700"><th class="border p-1 text-left">Lot</th><th class="border p-1 text-left">Serre</th><th class="border p-1 text-left">Motif</th></tr></thead>
+          <tbody>${cls.slice(0, 6).map(l => `<tr><td class="border p-1 font-mono whitespace-nowrap" style="width:30%">${esc(l.id)}</td><td class="border p-1 whitespace-nowrap">${esc(l.serre)}</td><td class="border p-1">${esc(l.motif || '')}</td></tr>`).join('')}</tbody>
+        </table>` : ''}`;
+    }
 
     /* déclaré / calculé */
     $('pt-compare').innerHTML = `
@@ -2509,10 +2536,17 @@ async function printPotLabels() {
     if (isNaN(surv) || surv < 0) return toast('Indiquez le nombre de plants sous surveillance (0 accepté).', 'err');
     if (surv > total) return toast('Les plants sous surveillance ne peuvent pas dépasser le total.', 'err');
     const iso = ($('pt-date') && $('pt-date').value) || localISODate();
-    if (!confirm(`Pointage du ${iso.split('-').reverse().join('/')} pour ${serre} :\n\n${total} plant(s) dans la serre, dont ${surv} sous surveillance.\n\nEnregistrer (${total - surv} en culture saine) ?`)) return;
+    if (!confirm(`Pointage du ${iso.split('-').reverse().join('/')} pour ${serre} :\n\n`
+      + `${total} plant(s) dans la serre, dont ${surv} sous surveillance (${total - surv} en culture saine).\n\n`
+      + `Cela va clôturer les lots en cours (« Nouvelle répartition des lots ») et ouvrir un nouveau lot `
+      + `à ${total} plants, avec un relevé « En cours » de ${surv} plant(s).\n\nConfirmer ?`)) return;
     try {
+      const reinit = [];
+      if ($(`pt-surv-reinit-${idx}`) && $(`pt-surv-reinit-${idx}`).checked) reinit.push('surv');
+      if ($(`pt-morts-reinit-${idx}`) && $(`pt-morts-reinit-${idx}`).checked) reinit.push('morts');
       const r = await postData({ type: 'POINTAGE', serre: serre, date: iso, heure: localHHmm(),
-        total_absent: total, surveillance_absent: surv, intervenant: ctx.agent });
+        total_absent: total, surveillance_absent: surv, intervenant: ctx.agent,
+        retirer_mouvements: reinit.join(',') });
       toast(r.message || 'Pointage enregistré ✔');
       const box = $('pt-resultat');
       if (box) { box.textContent = r.message || ''; box.classList.remove('hidden'); }
@@ -3732,5 +3766,5 @@ async function printPotLabels() {
     icons();
   }
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6697cf5bef94ec4',t:'MTc5NjcwODk4MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6697cf5bef94ec4',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a669903938eaf6ec',t:'MTc5NjcwOTc2OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a669903938eaf6ec',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
