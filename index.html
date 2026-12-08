@@ -121,6 +121,17 @@
         page-break-inside: avoid !important;
         break-inside: avoid !important;
       }
+      /* Récapitulatif « mouvements entre serres » : une feuille A4 paysage,
+         imprimée seule (jamais mélangée avec les fiches du lot). */
+      body.print-recap .sheet { display: none !important; }
+      body.print-recap { overflow: visible !important; }
+      body.print-recap #qr-print {
+        display: block !important;
+        position: absolute !important;
+        left: 0 !important; top: 0 !important;
+        width: 100% !important;
+      }
+      body.print-recap #qr-print, body.print-recap #qr-print * { visibility: visible !important; }
     }
       /* Style pour mini-étiquettes de pots individuels */
 body.print-pots .sheet { display: none !important; }
@@ -477,6 +488,8 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
         </div>
         <p class="text-sm text-slate-700">« Sauvé » réintègre directement les plants en culture saine. « Mort » comptabilise une perte définitive. Vous pouvez clôturer <strong>une partie seulement</strong> (ex. 4 morts sur 44) : le reste reste en surveillance.</p>
        <ul id="surv-active-list" class="divide-y divide-slate-200"><li class="py-3 text-slate-500 text-center">Chargement...</li></ul>
+       <!-- v3.9.4 : le total de cette liste EST le chiffre du bandeau — affiché pour être vérifiable -->
+       <div id="surv-total-note" class="mt-2 hidden rounded-xl border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-950"></div>
 
 <!-- Modale Impression Étiquette Pot Isolé -->
 <div id="pot-qr-modal" class="hidden fixed inset-0 z-[105] bg-black/60 flex items-center justify-center p-3">
@@ -706,7 +719,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
         <div>
           <label class="lbl" for="trans-source">Quoi transférer ?</label>
           <select id="trans-source" class="inp" onchange="majTransfertInfo()"></select>
-          <p class="text-[11px] text-slate-600 mt-1">Chaque relevé <b>sous surveillance</b> et le stock <b>sain</b> sont proposés séparément — vous décidez du nombre à déplacer.</p>
+          <p class="text-[11px] text-slate-600 mt-1">Les <b>plants du lot (culture saine)</b> sont proposés en premier, puis chaque relevé <b>sous surveillance</b> séparément — vous décidez du nombre à déplacer.</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -743,6 +756,33 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           <button type="button" onclick="chargerEtatSerres()" class="text-xs font-bold text-emerald-800 underline">Actualiser</button>
         </div>
         <div id="trans-situation" class="grid grid-cols-1 sm:grid-cols-2 gap-2"><p class="text-sm text-slate-500">Chargement…</p></div>
+      </div>
+
+      <!-- RÉCAPITULATIF DES MOUVEMENTS ENTRE SERRES (v3.9.5) -->
+      <div class="card border-2 border-sky-300" id="carte-recap-mouvements">
+        <div class="flex flex-wrap items-center justify-between border-b pb-2 gap-2">
+          <h3 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="arrow-right-left" class="w-5 h-5 text-sky-700"></i>Récapitulatif des mouvements entre serres</h3>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="apercuRecapTransferts()" class="text-xs font-bold text-slate-800 border-2 border-slate-400 rounded-lg px-2 py-1 bg-white">
+              <i data-lucide="eye" class="w-4 h-4 inline"></i> Aperçu
+            </button>
+            <button type="button" onclick="imprimerRecapTransferts()" class="text-xs font-bold text-sky-900 border-2 border-sky-400 rounded-lg px-2 py-1 bg-white">
+              <i data-lucide="printer" class="w-4 h-4 inline"></i> Imprimer
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+          <div><label class="lbl" for="recap-debut">Du</label><input type="date" id="recap-debut" class="inp" onchange="chargerRecapTransferts()"></div>
+          <div><label class="lbl" for="recap-fin">Au</label><input type="date" id="recap-fin" class="inp" onchange="chargerRecapTransferts()"></div>
+          <div><label class="lbl" for="recap-serre">Serre</label>
+            <select id="recap-serre" class="inp" onchange="chargerRecapTransferts()"><option value="">Toutes</option></select></div>
+          <div class="flex items-end"><button type="button" onclick="reinitialiserRecapTransferts()" class="btn-sm bg-slate-700 w-full">Toute la période</button></div>
+        </div>
+        <div id="recap-resume" class="rounded-xl border-2 border-sky-200 bg-sky-50 p-2 mt-2 text-sm text-sky-950 font-bold">Chargement…</div>
+        <div id="recap-serres" class="overflow-x-auto mt-2"></div>
+        <div id="recap-trajets" class="overflow-x-auto mt-2"></div>
+        <div id="recap-mouvements" class="overflow-x-auto mt-2"></div>
+        <p class="text-xs text-slate-600 mt-2">Tout vient du <b>Journal_Sorties</b> (statut « Transféré ») : rien n'est recalculé. Un transfert n'est <b>ni une mort ni un sauvetage</b> — il ne change donc aucun autre chiffre. « Solde » = reçus − donnés pour la serre.</p>
       </div>
 
       <!-- JOURNAL DES TRANSFERTS -->
@@ -787,6 +827,10 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           </button>
           <button onclick="printFiche()" class="col-span-2 md:col-span-2 btn bg-slate-800 hover:bg-slate-900 text-white">
             <i data-lucide="printer" class="w-5 h-5"></i><span>Imprimer la fiche affichée</span>
+          </button>
+          <!-- v3.9.5 : le récapitulatif des mouvements entre serres s'imprime aussi depuis ici -->
+          <button onclick="ouvrirRecapTransferts()" class="col-span-2 md:col-span-4 btn bg-sky-800 hover:bg-sky-900 text-white">
+            <i data-lucide="arrow-right-left" class="w-5 h-5"></i><span>Récapitulatif des mouvements entre serres (aperçu + impression A4)</span>
           </button>
         </div>
       </div>
@@ -939,12 +983,31 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
     </div>
   </main>
 
+  <!-- APERÇU DU RÉCAPITULATIF « MOUVEMENTS ENTRE SERRES » (v3.9.5) : on relit
+       le document papier à l'écran avant de l'imprimer. -->
+  <div id="recap-doc-modal" class="hidden fixed inset-0 z-[106] bg-black/70 p-2 no-print">
+    <div class="bg-white rounded-xl shadow-2xl flex flex-col overflow-hidden mx-auto" style="height:calc(100vh - 1rem);width:100%">
+      <div class="flex flex-wrap items-center justify-between gap-2 p-2 border-b bg-slate-100">
+        <h3 class="font-black text-slate-900 text-sm flex items-center gap-2">
+          <i data-lucide="arrow-right-left" class="w-4 h-4 text-sky-700"></i>Aperçu du document — Récapitulatif des mouvements entre serres
+        </h3>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="imprimerRecapDepuisApercu()" class="btn-sm bg-sky-800 text-white"><i data-lucide="printer" class="w-4 h-4"></i>Imprimer</button>
+          <button type="button" onclick="fermerApercuRecap()" class="btn-sm bg-slate-700 text-white">Fermer</button>
+        </div>
+      </div>
+      <div class="overflow-auto bg-slate-300 p-2" style="flex:1 1 auto" id="recap-doc-zone">
+        <div id="recap-doc-apercu"></div>
+      </div>
+    </div>
+  </div>
+
   <div id="qr-print"></div>
 
   <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] max-w-[92vw] px-4 py-3 rounded-xl shadow-lg text-base font-bold text-white"></div>
 
   <script>
-  const APP_VERSION = '3.9.3';     // ← doit correspondre au Code.gs déployé
+  const APP_VERSION = '3.9.5';     // ← doit correspondre au Code.gs déployé
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzxKJOSQxtaL7Pc5qyCA1tytnFjImffwT__8oeN-quJZgTU1D-Eamy1mqUVl7nU0dPmA/exec";
   const LOGO_CANDIDATES = ['logo.png', 'icon-192.png'];
   let LOGO = { src: null, data: null };
@@ -2020,8 +2083,10 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
     try {
       const d = await getJSON({ action: 'getSurveillance', serre: serre, lot_id: lotId });
       const items = d.items || [];
+      const note = $('surv-total-note');
       if (!items.length) {
         ul.innerHTML = '<li class="py-3 text-emerald-900 text-center font-bold">Aucun plant sous surveillance active pour ce lot ✔</li>';
+        if (note) note.classList.add('hidden');
         return;
       }
     ul.innerHTML = items.map(it => {
@@ -2032,7 +2097,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
             <div class="font-bold text-slate-900 text-sm flex items-center gap-2">
               <span class="bg-amber-200 text-amber-950 px-2 py-0.5 rounded font-black font-mono">Qté : ${esc(it.quantite)} plant(s)${it.quantiteInitiale && it.quantiteInitiale !== it.quantite ? ` <span class="font-normal">(sur ${esc(it.quantiteInitiale)} au départ)</span>` : ''}</span>
               ${it.godet !== '-' ? `<span class="text-xs font-bold text-slate-700 font-mono">Pot/Repère : ${esc(it.godet)}</span>` : ''}
-              <span class="text-xs text-slate-500">Depuis le ${esc(it.date)} à ${esc(it.heure)}</span>
+              <span class="text-xs text-slate-500">${it.date ? 'Depuis le ' + esc(isoToFR(it.date)) : (it.dateSuspecte ? 'Date de la feuille dans le futur (' + esc(it.dateFeuille) + ') — à corriger, la plante est bien surveillée' : 'Date non renseignée dans la feuille')}${!it.dateSuspecte && it.heure ? ' à ' + esc(it.heure) : ''}</span>
             </div>
             <div class="text-xs text-slate-700 mt-1">
               Action : <b>${esc(it.actionType || 'Surveillance')}</b> • Symptômes : ${esc([it.foliaires==='Oui'?'Foliaires':'', it.ravageurs==='Oui'?'Ravageurs':'', it.pourriture==='Oui'?'Pourriture':'', it.stress==='Oui'?'Stress':'', (it.autres && it.autres!=='-')?it.autres:''].filter(Boolean).join(', ') || 'aucun')}
@@ -2052,9 +2117,19 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           </div>
         </li>`;
       }).join('');
+      /* v3.9.4 : le total de la liste est celui du bandeau — on l'écrit noir sur blanc */
+      const tot = (typeof d.total === 'number') ? d.total : items.reduce((n, i) => n + (Number(i.quantite) || 0), 0);
+      if (note) {
+        note.innerHTML = `<b>Total sous surveillance : ${esc(tot)} plant(s)</b> — `
+          + `somme des ${items.length} relevé(s) encore « En cours » : `
+          + items.map(i => `${esc(i.quantite)}`).join(' + ') + ` = <b>${esc(tot)}</b>.`
+          + `<br><span class="text-xs">C'est exactement le chiffre du bandeau : plants d'origine − morts − sauvés − transférés pour chaque relevé.</span>`;
+        note.classList.remove('hidden');
+      }
       icons();
     } catch (e) {
       ul.innerHTML = '<li class="py-3 text-slate-400 text-center">Impossible de charger la liste.</li>';
+      if ($('surv-total-note')) $('surv-total-note').classList.add('hidden');
     }
   }
 
@@ -2298,6 +2373,249 @@ async function printPotLabels() {
     }).join('');
   }
 
+  /* ═══════════ RÉCAPITULATIF « MOUVEMENTS ENTRE SERRES » (v3.9.5) ═══════════
+     Calculé par le serveur à partir du Journal_Sorties : rien n'est inventé.
+     L'écran et le papier affichent le même objet `recapTransferts`. */
+  let recapTransferts = null;
+
+  async function chargerRecapTransferts() {
+    const box = $('recap-resume');
+    if (!box) return;
+    const p = { action: 'getRecapTransferts' };
+    const d1 = $('recap-debut') ? $('recap-debut').value : '';
+    const d2 = $('recap-fin') ? $('recap-fin').value : '';
+    const se = $('recap-serre') ? $('recap-serre').value : '';
+    if (d1) p.date_debut = d1;
+    if (d2) p.date_fin = d2;
+    if (se) p.serre = se;
+    try { recapTransferts = await getJSON(p, 20000); }
+    catch (e) { box.textContent = 'Récapitulatif indisponible : ' + e.message; return; }
+    rendreRecapTransferts();
+  }
+
+  function reinitialiserRecapTransferts() {
+    if ($('recap-debut')) $('recap-debut').value = '';
+    if ($('recap-fin')) $('recap-fin').value = '';
+    if ($('recap-serre')) $('recap-serre').value = '';
+    chargerRecapTransferts();
+  }
+
+  function rendreRecapTransferts() {
+    const r = recapTransferts;
+    if (!r) return;
+    const nb = (v) => (v === undefined || v === null || v === '' ? '0' : String(v));
+
+    $('recap-resume').innerHTML = `<div class="leading-snug">${esc(r.phrase)}</div>`
+      + `<div class="grid grid-cols-3 gap-2 mt-2 text-center">`
+      + `<div class="rounded-lg bg-white border-2 border-sky-300 p-1"><div class="text-[11px] text-slate-600">Plants transférés</div><div class="text-xl font-black text-sky-900">${nb(r.total)}</div></div>`
+      + `<div class="rounded-lg bg-white border-2 border-emerald-300 p-1"><div class="text-[11px] text-slate-600">dont culture saine</div><div class="text-xl font-black text-emerald-800">${nb(r.totalSains)}</div></div>`
+      + `<div class="rounded-lg bg-white border-2 border-amber-300 p-1"><div class="text-[11px] text-slate-600">dont sous surveillance</div><div class="text-xl font-black text-amber-800">${nb(r.totalSurveillance)}</div></div>`
+      + `</div>`;
+
+    /* par serre */
+    const cs = $('recap-serres');
+    cs.innerHTML = !r.serres.length ? '' : `
+      <p class="text-xs font-black uppercase text-slate-700 mt-1">Bilan par serre</p>
+      <table class="w-full text-[11px] border-collapse">
+        <thead><tr class="bg-slate-100 text-slate-700">
+          <th class="border p-1 text-left">Serre</th>
+          <th class="border p-1 text-right">Donné</th>
+          <th class="border p-1 text-right">dont sains</th>
+          <th class="border p-1 text-right">dont surveillance</th>
+          <th class="border p-1 text-right">Reçu</th>
+          <th class="border p-1 text-right">dont sains</th>
+          <th class="border p-1 text-right">dont surveillance</th>
+          <th class="border p-1 text-right">Solde (reçu − donné)</th>
+          <th class="border p-1 text-left">Vers / de</th>
+        </tr></thead><tbody>
+        ${r.serres.map(x => `<tr>
+          <td class="border p-1 font-bold">${esc(x.serre)}</td>
+          <td class="border p-1 text-right font-black">${nb(x.donnes)}</td>
+          <td class="border p-1 text-right">${nb(x.donnesSains)}</td>
+          <td class="border p-1 text-right">${nb(x.donnesSurv)}</td>
+          <td class="border p-1 text-right font-black">${nb(x.recus)}</td>
+          <td class="border p-1 text-right">${nb(x.recusSains)}</td>
+          <td class="border p-1 text-right">${nb(x.recusSurv)}</td>
+          <td class="border p-1 text-right font-black ${x.solde < 0 ? 'text-red-800' : (x.solde > 0 ? 'text-emerald-800' : '')}">${x.solde > 0 ? '+' : ''}${nb(x.solde)}</td>
+          <td class="border p-1">${esc([x.detailDonnes, x.detailRecus].filter(Boolean).join(' · '))}</td>
+        </tr>`).join('')}
+        </tbody></table>`;
+
+    /* par trajet */
+    const ct = $('recap-trajets');
+    ct.innerHTML = !r.trajets.length ? '' : `
+      <p class="text-xs font-black uppercase text-slate-700 mt-2">Trajets</p>
+      <table class="w-full text-[11px] border-collapse">
+        <thead><tr class="bg-slate-100 text-slate-700">
+          <th class="border p-1 text-left">Trajet</th>
+          <th class="border p-1 text-right">Plants</th>
+          <th class="border p-1 text-right">dont sains</th>
+          <th class="border p-1 text-right">dont surveillance</th>
+          <th class="border p-1 text-right">Opérations</th>
+          <th class="border p-1 text-left">Du</th>
+          <th class="border p-1 text-left">Au</th>
+        </tr></thead><tbody>
+        ${r.trajets.map(t => `<tr>
+          <td class="border p-1 font-bold">${esc(t.depart)} → ${esc(t.arrivee)}</td>
+          <td class="border p-1 text-right font-black">${nb(t.quantite)}</td>
+          <td class="border p-1 text-right">${nb(t.sains)}</td>
+          <td class="border p-1 text-right">${nb(t.surveillance)}</td>
+          <td class="border p-1 text-right">${nb(t.operations)}</td>
+          <td class="border p-1">${esc(t.premier || '-')}</td>
+          <td class="border p-1">${esc(t.dernier || '-')}</td>
+        </tr>`).join('')}
+        </tbody></table>`;
+
+    /* détail, mouvement par mouvement */
+    const cm = $('recap-mouvements');
+    cm.innerHTML = !r.mouvements.length ? '' : `
+      <p class="text-xs font-black uppercase text-slate-700 mt-2">Détail des mouvements (${r.mouvements.length})</p>
+      <table class="w-full text-[11px] border-collapse">
+        <thead><tr class="bg-slate-100 text-slate-700">
+          <th class="border p-1 text-left">Date</th>
+          <th class="border p-1 text-left">Heure</th>
+          <th class="border p-1 text-left">Sens</th>
+          <th class="border p-1 text-left">Nature</th>
+          <th class="border p-1 text-right">Plants</th>
+          <th class="border p-1 text-left">Godet</th>
+          <th class="border p-1 text-left">Relevé d'origine</th>
+        </tr></thead><tbody>
+        ${r.mouvements.map(m => `<tr class="${m.nature === 'Sous surveillance' ? 'bg-amber-50' : 'bg-emerald-50'}">
+          <td class="border p-1">${esc(m.date || '-')}</td>
+          <td class="border p-1 font-mono">${esc(m.heure || '-')}</td>
+          <td class="border p-1 font-bold">${esc(m.depart)} → ${esc(m.arrivee)}</td>
+          <td class="border p-1">${esc(m.nature)}</td>
+          <td class="border p-1 text-right font-black">${nb(m.quantite)}</td>
+          <td class="border p-1">${esc(m.godet || '-')}</td>
+          <td class="border p-1">${esc(m.releve || '-')}</td>
+        </tr>`).join('')}
+        </tbody></table>`;
+  }
+
+  /* Aperçu du récapitulatif : on bascule sur l'onglet Transfert, la carte est
+     mise en évidence — c'est de là qu'on imprime. Utile depuis « 5. Fiches PDF ». */
+  async function ouvrirRecapTransferts() {
+    await switchTab('transfert');
+    await chargerRecapTransferts();
+    const c = $('carte-recap-mouvements');
+    if (c) {
+      c.scrollIntoView({ block: 'start' });
+      c.classList.add('ring-4', 'ring-sky-400');
+      setTimeout(() => c.classList.remove('ring-4', 'ring-sky-400'), 2500);
+    }
+    toast('Récapitulatif des mouvements entre serres — bouton « Imprimer » en haut de la carte.');
+  }
+
+  /* Aperçu à l'écran (image du document papier) : rien n'est envoyé à
+     l'imprimante, on peut relire avant d'imprimer. */
+  async function apercuRecapTransferts() {
+    if (!recapTransferts) { await chargerRecapTransferts(); }
+    if (!recapTransferts) return toast('Récapitulatif indisponible.', 'err');
+    await afficherDocumentRecap();
+    const mod = $('recap-doc-modal');
+    if (mod) mod.classList.remove('hidden');     /* affiché AVANT de mesurer la largeur */
+    const src = $('qr-print'), dst = $('recap-doc-apercu'), zone = $('recap-doc-zone');
+    if (dst && src) {
+      /* Le document papier est construit hors écran (#qr-print est masqué à
+         l'écran, il ne sert qu'à l'impression) : on en fait une copie réduite,
+         mesurée ici puis mise à l'échelle, pour pouvoir le relire. */
+      const LARGEUR_A4_PX = 1085;                        /* 287 mm à 96 dpi */
+      dst.innerHTML = `<div id="recap-doc-inner" style="width:${LARGEUR_A4_PX}px">${src.innerHTML}</div>`;
+      const inner = dst.querySelector('#recap-doc-inner');
+      const dispo = Math.max(320, ((zone && zone.clientWidth) || window.innerWidth || 1000) - 20);
+      const scale = Math.max(0.25, Math.min(1, dispo / LARGEUR_A4_PX));
+      const h = inner.getBoundingClientRect().height || 800;
+      inner.style.transform = `scale(${scale})`;
+      inner.style.transformOrigin = 'top left';
+      dst.style.width = Math.round(LARGEUR_A4_PX * scale) + 'px';
+      dst.style.height = Math.round(h * scale) + 'px';
+      dst.style.overflow = 'hidden';
+    }
+    icons();
+  }
+
+  function fermerApercuRecap() {
+    const mod = $('recap-doc-modal');
+    if (mod) mod.classList.add('hidden');
+  }
+
+  async function imprimerRecapDepuisApercu() {
+    fermerApercuRecap();
+    await imprimerRecapTransferts();
+  }
+
+  /* Construit le document papier (une feuille A4 paysage, logo ARDIE, date
+     d'édition). Aucune donnée technique (source, API, identifiants internes). */
+  async function afficherDocumentRecap() {
+    if (!recapTransferts) { await chargerRecapTransferts(); }
+    const r = recapTransferts;
+    if (!r) return toast('Récapitulatif indisponible.', 'err');
+    const box = $('qr-print');
+    const logo = LOGO.data ? `<img src="${LOGO.data}" alt="" style="height:16mm;width:16mm;object-fit:contain">` : '';
+    const nb = (v) => (v === undefined || v === null || v === '' ? '0' : String(v));
+    const th = (t, al) => `<th style="border:0.3mm solid #94a3b8;padding:1.6mm;background:#e2e8f0;text-align:${al || 'left'};font-size:8.5pt">${t}</th>`;
+    const td = (t, al, bold) => `<td style="border:0.3mm solid #cbd5e1;padding:1.6mm;text-align:${al || 'left'};font-size:8.5pt;${bold ? 'font-weight:900' : ''}">${t}</td>`;
+    box.className = '';
+    box.innerHTML = `
+      <div style="box-sizing:border-box;width:287mm;min-height:200mm;margin:0 auto;border:0.8mm solid #064e3b;padding:5mm;font-family:Arial,Helvetica,sans-serif;color:#0f172a;background:#fff">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:0.8mm solid #064e3b;padding-bottom:3mm">
+          <div style="display:flex;align-items:center;gap:4mm">${logo}
+            <div><div style="font-size:16pt;font-weight:900;letter-spacing:0.5mm">ARDIE — Vitroplants Fruit à Pain</div>
+            <div style="font-size:15pt;font-weight:900;color:#065f46">Récapitulatif des mouvements entre serres</div></div>
+          </div>
+          <div style="text-align:right;font-size:9pt;color:#334155">
+            Période : <b>${esc(r.periode ? r.periode.libelle : '')}</b><br>
+            Édité le ${new Date().toLocaleDateString('fr-FR')}<br>
+            ${r.periode && r.periode.debut ? 'Premier mouvement : ' + esc(r.periode.debut) : ''}
+          </div>
+        </div>
+        <div style="margin:3mm 0;padding:3mm;border:0.5mm solid #0284c7;background:#f0f9ff;font-size:10pt;font-weight:700">${esc(r.phrase)}</div>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:3mm">
+          <tr>
+            <td style="width:33%;border:0.5mm solid #0284c7;padding:2mm;text-align:center;font-size:9pt">Plants transférés<br><b style="font-size:16pt">${nb(r.total)}</b></td>
+            <td style="width:33%;border:0.5mm solid #059669;padding:2mm;text-align:center;font-size:9pt">dont culture saine<br><b style="font-size:16pt">${nb(r.totalSains)}</b></td>
+            <td style="width:34%;border:0.5mm solid #d97706;padding:2mm;text-align:center;font-size:9pt">dont sous surveillance<br><b style="font-size:16pt">${nb(r.totalSurveillance)}</b></td>
+          </tr>
+        </table>
+        <div style="font-size:11pt;font-weight:900;margin:2mm 0 1mm">1. Bilan par serre</div>
+        <table style="width:100%;border-collapse:collapse">
+          <tr>${th('Serre')}${th('Donné', 'right')}${th('dont sains', 'right')}${th('dont surveillance', 'right')}${th('Reçu', 'right')}${th('dont sains', 'right')}${th('dont surveillance', 'right')}${th('Solde', 'right')}${th('Vers / de')}</tr>
+          ${r.serres.map(x => `<tr>${td(esc(x.serre), '', true)}${td(nb(x.donnes), 'right', true)}${td(nb(x.donnesSains), 'right')}${td(nb(x.donnesSurv), 'right')}${td(nb(x.recus), 'right', true)}${td(nb(x.recusSains), 'right')}${td(nb(x.recusSurv), 'right')}${td((x.solde > 0 ? '+' : '') + nb(x.solde), 'right', true)}${td(esc([x.detailDonnes, x.detailRecus].filter(Boolean).join(' · ')))}</tr>`).join('')}
+        </table>
+        <div style="font-size:11pt;font-weight:900;margin:3mm 0 1mm">2. Trajets</div>
+        <table style="width:100%;border-collapse:collapse">
+          <tr>${th('Trajet')}${th('Plants', 'right')}${th('dont sains', 'right')}${th('dont surveillance', 'right')}${th('Opérations', 'right')}${th('Du')}${th('Au')}</tr>
+          ${r.trajets.map(t => `<tr>${td(esc(t.depart) + ' → ' + esc(t.arrivee), '', true)}${td(nb(t.quantite), 'right', true)}${td(nb(t.sains), 'right')}${td(nb(t.surveillance), 'right')}${td(nb(t.operations), 'right')}${td(esc(t.premier || '-'))}${td(esc(t.dernier || '-'))}</tr>`).join('')}
+        </table>
+        <div style="font-size:11pt;font-weight:900;margin:3mm 0 1mm">3. Détail des mouvements (${r.mouvements.length})</div>
+        <table style="width:100%;border-collapse:collapse">
+          <tr>${th('Date')}${th('Heure')}${th('Sens')}${th('Nature')}${th('Plants', 'right')}${th('Godet')}${th("Relevé d'origine")}</tr>
+          ${r.mouvements.map(m => `<tr>${td(esc(m.date || '-'))}${td(esc(m.heure || '-'))}${td(esc(m.depart) + ' → ' + esc(m.arrivee), '', true)}${td(esc(m.nature))}${td(nb(m.quantite), 'right', true)}${td(esc(m.godet || '-'))}${td(esc(m.releve || '-'))}</tr>`).join('')}
+        </table>
+        <div style="margin-top:4mm;border-top:0.4mm solid #94a3b8;padding-top:2mm;display:flex;justify-content:space-between;font-size:8pt;color:#475569">
+          <span>Un transfert n'est ni une mort ni un sauvetage : aucun autre chiffre du lot n'est modifié.</span>
+          <span>Application créée par DALLEAU Dimitri — 10/11/2026</span>
+        </div>
+      </div>`;
+
+    await Promise.all([...box.querySelectorAll('img')].map(img =>
+      img.complete ? Promise.resolve() : new Promise(r2 => { img.onload = img.onerror = r2; })));
+    return true;
+  }
+
+  /* Impression proprement dite : le document déjà construit part sur une A4 paysage. */
+  async function imprimerRecapTransferts() {
+    if (!recapTransferts) { await chargerRecapTransferts(); }
+    if (!recapTransferts) return toast('Récapitulatif indisponible.', 'err');
+    await afficherDocumentRecap();
+    setPrintPage('landscape');
+    document.body.classList.add('print-recap');
+    const box = $('qr-print');
+    const done = () => { document.body.classList.remove('print-recap'); box.innerHTML = ''; window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+  }
+
   /* Journal des transferts : lu dans Journal_Sorties (statut « Transféré ») */
   let journalTransferts = [];
   async function chargerJournalTransferts() {
@@ -2380,8 +2698,16 @@ async function printPotLabels() {
     if (!transLignes.length) {
       sel.innerHTML = '<option value="">Aucun plant à transférer</option>';
     } else {
-      sel.innerHTML = transLignes.map(l =>
-        `<option value="${esc(l.id)}">${esc(l.label)} — ${esc(l.dispo)} plant(s)</option>`).join('');
+      /* v3.9.5 : les plants du lot (culture saine) d'abord, les relevés sous
+         surveillance ensuite — dans les deux cas une ligne ne mélange jamais
+         deux stocks. Le groupe est écrit pour qu'on ne se trompe pas. */
+      const opt = (l) => `<option value="${esc(l.id)}">${esc(l.label)} — ${esc(l.dispo)} plant(s)</option>`;
+      const sains = transLignes.filter(l => l.type === 'sain');
+      const surv = transLignes.filter(l => l.type !== 'sain');
+      let html = '';
+      if (sains.length) html += `<optgroup label="Plants du lot (culture saine)">${sains.map(opt).join('')}</optgroup>`;
+      if (surv.length) html += `<optgroup label="Plants sous surveillance (relevés en cours)">${surv.map(opt).join('')}</optgroup>`;
+      sel.innerHTML = html;
     }
     majTransfertInfo();
   }
@@ -3189,6 +3515,7 @@ async function printPotLabels() {
     if (id === 'transfert') {
       chargerEtatSerres().catch(() => {});
       chargerJournalTransferts().catch(() => {});
+      chargerRecapTransferts().catch(() => {});
       updateKpi($('global-serre').value).catch(() => {});
     }
     if (id === 'acclim') {
@@ -3211,5 +3538,5 @@ async function printPotLabels() {
     icons();
   }
   </script>
-</body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a66916654ceadb75',t:'MTc5NjcwNDc3OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66916654ceadb75',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
