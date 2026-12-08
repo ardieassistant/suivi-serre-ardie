@@ -444,7 +444,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           <h2 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="clipboard-check" class="w-5 h-5 text-teal-700"></i>Pointage des effectifs</h2>
           <span id="pointage-date-pill" class="text-xs font-black px-2 py-1 rounded bg-teal-100 text-teal-900">—</span>
         </div>
-        <p class="text-sm text-slate-700">Deux chiffres par serre suffisent : <b>combien de plants sont dans la serre</b> et <b>combien sont sous surveillance</b>. À la validation, l'application <b>clôture les lots en cours</b> avec la mention « <b>Nouvelle répartition des lots</b> », <b>ouvre un nouveau lot</b> dans chaque serre pointée à l'effectif que vous venez de saisir, et crée un <b>relevé « En cours »</b> avec le nombre sous surveillance. Les plants déjà saisis après le comptage sont conservés.</p>
+        <p class="text-sm text-slate-700">Deux chiffres par serre suffisent : <b>combien de plants sont dans la serre</b> et <b>combien sont sous surveillance</b>. À la validation, l'application <b>clôture les lots en cours</b> avec la mention « <b>Nouvelle répartition des lots</b> », <b>ouvre un nouveau lot</b> dans chaque serre pointée à l'effectif que vous venez de saisir, et crée un <b>relevé « En cours »</b> avec le nombre sous surveillance. Les plants déjà saisis après le comptage sont conservés. <b>Le comptage fait foi</b> : un total supérieur à l'effectif de référence n'est pas refusé — la référence du nouveau lot est remise à ce total.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
           <div><label class="lbl" for="pt-date">Date du pointage</label><input type="date" id="pt-date" class="inp" onchange="chargerPointageJour()"></div>
           <div class="flex items-end"><button type="button" onclick="chargerPointageJour()" class="btn-sm bg-teal-800 text-white w-full"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Actualiser la comparaison</button></div>
@@ -1047,7 +1047,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
   <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] max-w-[92vw] px-4 py-3 rounded-xl shadow-lg text-base font-bold text-white"></div>
 
   <script>
-  const APP_VERSION = '3.9.8';     // ← doit correspondre au Code.gs déployé
+  const APP_VERSION = '3.9.9';     // ← doit correspondre au Code.gs déployé
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzxKJOSQxtaL7Pc5qyCA1tytnFjImffwT__8oeN-quJZgTU1D-Eamy1mqUVl7nU0dPmA/exec";
   const LOGO_CANDIDATES = ['logo.png', 'icon-192.png'];
   let LOGO = { src: null, data: null };
@@ -2452,6 +2452,7 @@ async function printPotLabels() {
                    placeholder="${x.calculeSurveillance}" oninput="majPointageLigne()">
           </div>
         </div>
+        <p class="text-[11px] text-slate-600">Effectif de référence du lot : <b>${esc(x.reference)}</b> — un total supérieur n'est pas bloqué pendant une nouvelle répartition.</p>
         <p class="text-[11px] text-slate-700 mt-1" id="pt-apercu-${idx}">—</p>
         <label class="flex items-start gap-2 text-[11px] text-slate-800 mt-1">
           <input type="checkbox" id="pt-surv-reinit-${idx}" checked class="mt-0.5 w-4 h-4">
@@ -2522,8 +2523,13 @@ async function printPotLabels() {
       if (total === null || surv === null) { box.textContent = `Calculé aujourd'hui : ${x.calcule} plant(s), dont ${x.calculeSurveillance} sous surveillance.`; return; }
       if (surv > total) { box.innerHTML = '<span class="text-red-800 font-bold">⚠ Les plants sous surveillance dépassent le total.</span>'; return; }
       const sains = total - surv;
+      const ref = Number(x.reference) || 0;
+      const depasse = ref > 0 ? total - ref : 0;
       const morts = Math.max(0, (x.calcule - x.calculeSurveillance >= 0 ? 0 : 0) + 0);   // calculé côté serveur
       box.innerHTML = `Culture saine : <b>${sains}</b> · surveillance : <b>${surv}</b> · total : <b>${total}</b>`
+        + (depasse > 0
+            ? `<br><span class="text-amber-900 font-bold">⚠ ${depasse} plant(s) de plus que la référence (${ref}) : accepté — la référence du nouveau lot sera remise à ${total}.</span>`
+            : (depasse < 0 ? `<br><span class="text-slate-700">${-depasse} plant(s) de moins que la référence (${ref}) : comptés comme pertes ou distribués.</span>` : ''))
         + (x.declare !== null && x.declare !== total ? ` · <span class="text-amber-800">remplace le pointage du ${esc(x.declareDate)} (${x.declare})</span>` : '');
     });
   }
@@ -3766,5 +3772,5 @@ async function printPotLabels() {
     icons();
   }
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a669903938eaf6ec',t:'MTc5NjcwOTc2OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a669903938eaf6ec',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6699dfa7847aeca',t:'MTc5NjcxMDMzMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6699dfa7847aeca',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
