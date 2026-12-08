@@ -718,7 +718,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
 
         <div>
           <label class="lbl" for="trans-source">Quoi transférer ?</label>
-          <select id="trans-source" class="inp" onchange="majTransfertInfo()"></select>
+          <select id="trans-source" class="inp" onchange="majSourceTransfert()"></select>
           <p class="text-[11px] text-slate-600 mt-1">Les <b>plants du lot (culture saine)</b> sont proposés en premier, puis chaque relevé <b>sous surveillance</b> séparément — vous décidez du nombre à déplacer.</p>
         </div>
 
@@ -732,14 +732,16 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
         </div>
 
         <div>
-          <label class="lbl" for="trans-cible">À l'arrivée</label>
-          <select id="trans-cible" class="inp" onchange="majTransfertInfo()">
-            <option value="surveillance">Rester sous surveillance (serre de soins)</option>
+          <label class="lbl" for="trans-cible">À l'arrivée <span class="text-red-700">*</span></label>
+          <select id="trans-cible" class="inp" onchange="majCibleManuelle()">
+            <option value="">— Choisir ce que deviennent les plants —</option>
             <option value="sains">Remettre en culture saine (plants sauvés)</option>
+            <option value="surveillance">Rester sous surveillance (serre de soins)</option>
           </select>
         </div>
+        <p id="trans-cible-info" class="text-[11px] text-slate-600 mt-1">—</p>
         <div><label class="lbl" for="trans-motif">Motif</label>
-          <input type="text" id="trans-motif" class="inp" value="Transfert"></div>
+          <input type="text" id="trans-motif" class="inp" value="Transfert après contrôle des autorités"></div>
 
         <div id="trans-apercu" class="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-2 text-sm text-indigo-950 font-bold">—</div>
 
@@ -1007,7 +1009,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
   <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] max-w-[92vw] px-4 py-3 rounded-xl shadow-lg text-base font-bold text-white"></div>
 
   <script>
-  const APP_VERSION = '3.9.5';     // ← doit correspondre au Code.gs déployé
+  const APP_VERSION = '3.9.6';     // ← doit correspondre au Code.gs déployé
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzxKJOSQxtaL7Pc5qyCA1tytnFjImffwT__8oeN-quJZgTU1D-Eamy1mqUVl7nU0dPmA/exec";
   const LOGO_CANDIDATES = ['logo.png', 'icon-192.png'];
   let LOGO = { src: null, data: null };
@@ -2686,6 +2688,19 @@ async function printPotLabels() {
   /* Ce que la serre de départ peut donner : ses relevés encore en cours
      (plants sous surveillance) + ses plants sains. */
   let transLignes = [];
+  let cibleTouchee = false;          /* l'utilisateur a choisi lui-même la destination */
+  function majCibleManuelle() { cibleTouchee = true; majTransfertInfo(); }
+
+  /* Changement de la ligne à transférer : on repropose la destination cohérente
+     (relevé sous surveillance → rester sous surveillance ; plants du lot →
+     culture saine) tant que l'utilisateur n'a pas tranché lui-même. */
+  function majSourceTransfert() {
+    const ligne = transLignes.find(l => l.id === $('trans-source').value);
+    if (!cibleTouchee && ligne && $('trans-cible')) {
+      $('trans-cible').value = (ligne.type === 'releve') ? 'surveillance' : 'sains';
+    }
+    majTransfertInfo();
+  }
   async function chargerSourcesTransfert() {
     const sel = $('trans-source');
     if (!sel) return;
@@ -2709,6 +2724,14 @@ async function printPotLabels() {
       if (surv.length) html += `<optgroup label="Plants sous surveillance (relevés en cours)">${surv.map(opt).join('')}</optgroup>`;
       sel.innerHTML = html;
     }
+    /* Destination proposée automatiquement, tant que l'utilisateur n'a pas
+       choisi lui-même : un relevé sous surveillance → rester sous surveillance ;
+       des plants sains du lot → remettre en culture saine. C'est un défaut
+       cohérent, jamais une surprise : il reste modifiable et il est annoncé. */
+    if (!cibleTouchee && transLignes.length && $('trans-cible')) {
+      const premiere = transLignes[0];
+      $('trans-cible').value = (premiere.type === 'releve') ? 'surveillance' : 'sains';
+    }
     majTransfertInfo();
   }
 
@@ -2717,7 +2740,22 @@ async function printPotLabels() {
     const qte = parseInt($('trans-qte').value) || 0;
     const ligne = transLignes.find(l => l.id === ($('trans-source') ? $('trans-source').value : '')) || null;
     const dispo = ligne ? ligne.dispo : (sSrc ? sSrc.sains : 0);
-    const versSurv = ($('trans-cible') ? $('trans-cible').value : 'surveillance') === 'surveillance';
+    const cibleChoisie = $('trans-cible') ? $('trans-cible').value : '';
+    const versSurv = cibleChoisie === 'surveillance';
+    /* v3.9.5 : la destination n'est plus devinée, elle est PROPOSÉE puis vérifiée.
+       - un relevé sous surveillance → « rester sous surveillance » ;
+       - des plants sains du lot → « remettre en culture saine ».
+       Le choix explicite de l'utilisateur n'est jamais écrasé. */
+    const ligneCourante = transLignes.find(l => l.id === ($('trans-source') ? $('trans-source').value : '')) || null;
+    const propose = ligneCourante ? (ligneCourante.type === 'releve' ? 'surveillance' : 'sains') : '';
+    const info = $('trans-cible-info');
+    if (info) {
+      info.innerHTML = propose
+        ? `Choix conseillé : <b>${propose === 'surveillance' ? 'rester sous surveillance' : 'remettre en culture saine'}</b>`
+          + ` (${ligneCourante.type === 'releve' ? 'plants d’un relevé sous surveillance' : 'plants sains du lot'}).`
+          + (cibleChoisie && cibleChoisie !== propose ? ` <span class="text-red-800 font-bold">Vous avez choisi l’autre destination : vérifiez que c’est voulu.</span>` : '')
+        : 'Choisissez d’abord ce que vous transférez.';
+    }
     const bilan = (x) => {
       const p = [];
       if (x.transferesDonnes) p.push(`${x.transferesDonnes} donné(s)${x.detailDonnes ? ' (' + x.detailDonnes + ')' : ''}`);
@@ -2738,6 +2776,7 @@ async function printPotLabels() {
     else if (qte < 1) err = 'Indiquez un nombre de plants supérieur à 0.';
     else if (!ligne) err = 'Choisissez ce que vous transférez.';
     else if (qte > dispo) err = `Seulement ${dispo} plant(s) disponible(s) dans « ${ligne.label} ».`;
+    else if (!cibleChoisie) err = 'Choisissez ce que deviennent les plants à l’arrivée (sous surveillance ou culture saine).';
     const box = $('trans-erreur');
     if (box) { box.textContent = err; box.classList.toggle('hidden', !err); }
 
@@ -2746,9 +2785,11 @@ async function printPotLabels() {
       ap.textContent = err ? '⚠ ' + err
         : `${qte} plant(s) de « ${ligne.label} » quittent ${sSrc.serre}`
         + ` et entrent dans ${sDst.hasLot ? 'le lot ' + sDst.lot_id : 'un nouveau lot'} ${sDst.serre} `
-        + (versSurv
-            ? `sous surveillance (relevé d'accueil) ; ${sSrc.serre} garde ${Math.max(0, dispo - qte)} plant(s) dans cette catégorie.`
-            : `comme plants sains (remis en culture saine) ; ${sSrc.serre} en garde ${Math.max(0, dispo - qte)}.`)
+        + (!cibleChoisie
+            ? `— destination à choisir.`
+            : (versSurv
+              ? `sous surveillance (relevé d'accueil) ; ${sSrc.serre} garde ${Math.max(0, dispo - qte)} plant(s) dans cette catégorie.`
+              : `comme plants sains (remis en culture saine) ; ${sSrc.serre} en garde ${Math.max(0, dispo - qte)}.`))
         + ' Jamais comptés comme perdus — l’opération est annotée dans les rapports et les deux traçabilités.';
     }
     const btn = $('btn-transfert');
@@ -2760,6 +2801,11 @@ async function printPotLabels() {
     const src = $('trans-src').value, dst = $('trans-dst').value;
     const qte = parseInt($('trans-qte').value) || 0;
     if (!src || !dst || qte < 1) return toast('Vérifiez la serre de départ, la serre d’arrivée et le nombre de plants.', 'err');
+    const cible = $('trans-cible') ? $('trans-cible').value : '';
+    if (!cible) return toast('Choisissez ce que deviennent les plants à l’arrivée (sous surveillance ou culture saine).', 'err');
+    const ligneVerif = transLignes.find(l => l.id === ($('trans-source') ? $('trans-source').value : ''));
+    if (ligneVerif && ligneVerif.type === 'releve' && cible === 'sains'
+        && !confirm('Vous transférez des plants encore SOUS SURVEILLANCE vers la culture saine — c’est-à-dire que vous les considérez comme sauvés.\n\nConfirmer ?')) return;
     if (!confirm(`${qte} plant(s) vont être transférés de ${src} vers ${dst}.\n\nConfirmer ?`)) return;
     const btn = $('btn-transfert'); btn.disabled = true;
     try {
@@ -2774,6 +2820,7 @@ async function printPotLabels() {
         intervenant: ctx.agent, date: $('trans-date').value || localISODate(), heure: localHHmm() });
       toast((r && r.message) || `${qte} plant(s) transféré(s) de ${src} vers ${dst} ✔`);
       $('trans-qte').value = 1; $('trans-godet').value = '';
+      cibleTouchee = false;                      /* on repart sur la destination conseillée */
       await refreshSerre();
       await chargerEtatSerres();
       await chargerSourcesTransfert();
@@ -3538,5 +3585,5 @@ async function printPotLabels() {
     icons();
   }
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a66916654ceadb75',t:'MTc5NjcwNDc3OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a66916654ceadb75',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6692a50ae9d4ed5',t:'MTc5NjcwNTU5NA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6692a50ae9d4ed5',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
