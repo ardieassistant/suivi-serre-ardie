@@ -373,9 +373,10 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
 
   <!-- ONGLETS -->
   <div class="max-w-4xl w-full mx-auto px-4 mt-3">
-    <div class="grid grid-cols-3 sm:grid-cols-6 bg-slate-300 p-1 rounded-xl gap-1">
+    <div class="grid grid-cols-3 sm:grid-cols-7 bg-slate-300 p-1 rounded-xl gap-1">
       <button onclick="switchTab('clim')" id="btn-clim" class="min-h-[52px] text-xs font-bold rounded-lg bg-white text-emerald-900 shadow-sm flex flex-col items-center justify-center"><i data-lucide="thermometer" class="w-5 h-5"></i><span>1. Climat</span></button>
       <button onclick="switchTab('anom')" id="btn-anom" class="min-h-[52px] text-xs font-bold rounded-lg text-slate-800 flex flex-col items-center justify-center"><i data-lucide="alert-triangle" class="w-5 h-5 text-amber-700"></i><span>2. Anomalies</span></button>
+      <button onclick="switchTab('transfert')" id="btn-transfert-onglet" class="min-h-[52px] text-xs font-bold rounded-lg text-slate-800 flex flex-col items-center justify-center"><i data-lucide="arrow-left-right" class="w-5 h-5 text-indigo-700"></i><span>Transfert</span></button>
       <button onclick="switchTab('plants')" id="btn-plants" class="min-h-[52px] text-xs font-bold rounded-lg text-slate-800 flex flex-col items-center justify-center"><i data-lucide="sprout" class="w-5 h-5"></i><span>3. Plants &amp; Lot</span></button>
       <button onclick="switchTab('acclim')" id="btn-acclim" class="min-h-[52px] text-xs font-bold rounded-lg text-slate-800 flex flex-col items-center justify-center"><i data-lucide="clipboard-list" class="w-5 h-5 text-blue-700"></i><span>4. Acclimat.</span></button>
       <button onclick="switchTab('reports')" id="btn-reports" class="min-h-[52px] text-xs font-bold rounded-lg text-slate-800 flex flex-col items-center justify-center"><i data-lucide="files" class="w-5 h-5"></i><span>5. Fiches PDF</span></button>
@@ -677,6 +678,86 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
     </div>
 
     <!-- 5. FICHES & PDF VECTORIELS -->
+    <!-- ONGLET TRANSFERT DE PLANTS (v3.9) -->
+    <div id="tab-transfert" class="space-y-4 hidden">
+
+      <div class="card border-2 border-indigo-300">
+        <div class="flex items-center justify-between border-b pb-2 gap-2">
+          <h2 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="arrow-left-right" class="w-5 h-5 text-indigo-700"></i>Transfert de plants</h2>
+          <span id="trans-pill" class="text-xs font-black px-2 py-1 rounded bg-indigo-100 text-indigo-900">LOT 1 ↔ LOT 2</span>
+        </div>
+        <p class="text-sm text-slate-700">Déplacer des plants d'un <b>lot</b> à l'autre, dans les deux sens, <b>sans les compter comme perdus</b>. Vous choisissez le nombre : les plants d'un même relevé ne partent pas forcément tous ensemble.</p>
+
+        <div id="trans-erreur" class="hidden rounded-lg border-2 border-red-300 bg-red-50 p-2 text-sm text-red-900 font-bold"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="lbl" for="trans-src">Serre de départ</label>
+            <select id="trans-src" class="inp" onchange="chargerSourcesTransfert()"></select>
+            <p id="trans-src-info" class="text-[11px] text-slate-600 mt-1">—</p>
+          </div>
+          <div>
+            <label class="lbl" for="trans-dst">Serre d'arrivée</label>
+            <select id="trans-dst" class="inp" onchange="majTransfertInfo()"></select>
+            <p id="trans-dst-info" class="text-[11px] text-slate-600 mt-1">—</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="lbl" for="trans-source">Quoi transférer ?</label>
+          <select id="trans-source" class="inp" onchange="majTransfertInfo()"></select>
+          <p class="text-[11px] text-slate-600 mt-1">Chaque relevé <b>sous surveillance</b> et le stock <b>sain</b> sont proposés séparément — vous décidez du nombre à déplacer.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <div><label class="lbl" for="trans-qte">Nombre de plants</label>
+            <input type="number" inputmode="numeric" min="1" value="1" id="trans-qte" class="inp text-center font-black"></div>
+          <div><label class="lbl" for="trans-godet">Pot / Repère (facultatif)</label>
+            <input type="text" id="trans-godet" placeholder="Bac A, Rang 2…" class="inp"></div>
+          <div><label class="lbl" for="trans-date">Date</label>
+            <input type="date" id="trans-date" class="inp"></div>
+        </div>
+
+        <div>
+          <label class="lbl" for="trans-cible">À l'arrivée</label>
+          <select id="trans-cible" class="inp" onchange="majTransfertInfo()">
+            <option value="surveillance">Rester sous surveillance (serre de soins)</option>
+            <option value="sains">Remettre en culture saine (plants sauvés)</option>
+          </select>
+        </div>
+        <div><label class="lbl" for="trans-motif">Motif</label>
+          <input type="text" id="trans-motif" class="inp" value="Transfert après contrôle des autorités"></div>
+
+        <div id="trans-apercu" class="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-2 text-sm text-indigo-950 font-bold">—</div>
+
+        <button type="button" onclick="confirmerTransfert()" id="btn-transfert" class="btn w-full bg-indigo-700 hover:bg-indigo-800">
+          <i data-lucide="arrow-left-right" class="w-5 h-5"></i><span>Enregistrer le transfert</span>
+        </button>
+        <p class="text-xs text-slate-600">Un transfert n'est jamais une perte : les plants quittent le lot de départ (sains ou sous surveillance) et entrent dans le lot d'arrivée, soit pour y être surveillés, soit pour y reprendre la culture saine. L'opération est annotée dans les fiches du jour, dans la Fiche 3 et dans les deux passeports QR.</p>
+      </div>
+
+      <!-- SITUATION DES DEUX LOTS -->
+      <div class="card">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="scale" class="w-5 h-5 text-emerald-700"></i>Situation des deux lots</h3>
+          <button type="button" onclick="chargerEtatSerres()" class="text-xs font-bold text-emerald-800 underline">Actualiser</button>
+        </div>
+        <div id="trans-situation" class="grid grid-cols-1 sm:grid-cols-2 gap-2"><p class="text-sm text-slate-500">Chargement…</p></div>
+      </div>
+
+      <!-- JOURNAL DES TRANSFERTS -->
+      <div class="card">
+        <div class="flex items-center justify-between border-b pb-2">
+          <h3 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="list" class="w-5 h-5 text-indigo-700"></i>Journal des transferts</h3>
+          <select id="trans-journal-serre" class="text-xs border rounded px-2 py-1" onchange="chargerJournalTransferts()">
+            <option value="">Toutes les serres</option>
+          </select>
+        </div>
+        <div id="trans-journal" class="overflow-x-auto"><p class="text-sm text-slate-500">Chargement…</p></div>
+        <p class="text-xs text-slate-600 mt-2">Chaque ligne vient de la feuille : rien n'est recalculé. « Sens » indique la serre de départ → la serre d'arrivée, et la nature des plants (sains / sous surveillance).</p>
+      </div>
+    </div>
+
     <div id="tab-reports" class="space-y-4 hidden">
       <div class="card">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
@@ -733,11 +814,14 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
         <table class="w-full border-collapse border border-slate-500 text-sm">
           <thead><tr><th class="th text-left">Quantité</th><th class="th w-24">Nombre</th><th class="th w-48 text-left">Intervenant technicien</th></tr></thead>
           <tbody>
-            <tr><td class="td">Nombre de vitro plants initial au démarrage</td><td class="td text-center font-bold" id="f1-init">-</td><td class="td" rowspan="6" id="f1-agent">-</td></tr>
+            <tr><td class="td">Nombre de vitro plants initial au démarrage</td><td class="td text-center font-bold" id="f1-init">-</td><td class="td" rowspan="8" id="f1-agent">-</td></tr>
             <tr><td class="td text-amber-900">Total vitro plants isolés ce jour</td><td class="td text-center font-bold text-amber-900" id="f1-isoles">-</td></tr>
             <tr><td class="td text-red-800">Total vitro plants morts ce jour</td><td class="td text-center font-bold text-red-800" id="f1-morts">-</td></tr>
             <tr><td class="td text-blue-900">Total vitro plants sous surveillance</td><td class="td text-center font-bold text-blue-900" id="f1-surv">-</td></tr>
             <tr><td class="td text-teal-900">Total vitro plants distribués ce jour</td><td class="td text-center font-bold text-teal-900" id="f1-distrib">-</td></tr>
+            <tr><td class="td text-indigo-900">Total vitro plants transférés vers une autre serre <span class="font-normal">(dont sous surveillance — déjà retirés de la ligne « sous surveillance » ci-dessus)</span></td><td class="td text-center font-bold text-indigo-900"><span id="f1-transfert">-</span> <span class="text-xs font-normal">dont <span id="f1-transfert-surv">-</span> sous surveillance</span></td></tr>
+
+            <tr><td class="td text-indigo-900">Total vitro plants reçus d'une autre serre</td><td class="td text-center font-bold text-indigo-900" id="f1-recu">-</td></tr>
             <tr class="bg-emerald-50"><td class="td font-bold">Total des vitro plants restant en culture saine</td><td class="td text-center font-black text-base text-emerald-900" id="f1-sains">-</td></tr>
           </tbody>
         </table>
@@ -860,7 +944,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
   <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] max-w-[92vw] px-4 py-3 rounded-xl shadow-lg text-base font-bold text-white"></div>
 
   <script>
-  const APP_VERSION = '3.8';     // ← doit correspondre au Code.gs déployé
+  const APP_VERSION = '3.9.3';     // ← doit correspondre au Code.gs déployé
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzxKJOSQxtaL7Pc5qyCA1tytnFjImffwT__8oeN-quJZgTU1D-Eamy1mqUVl7nU0dPmA/exec";
   const LOGO_CANDIDATES = ['logo.png', 'icon-192.png'];
   let LOGO = { src: null, data: null };
@@ -1138,6 +1222,10 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
     toast("Données synchronisées ✔");
     setTimeout(() => { if (icon) icon.classList.remove('animate-spin'); }, 800);
   }
+
+  document.addEventListener('input', (ev) => {
+    if (['trans-qte','trans-godet','trans-motif','trans-date','trans-source','trans-cible'].indexOf(ev.target.id) !== -1) majTransfertInfo();
+  });
 
   window.addEventListener('DOMContentLoaded', () => {
     checkAuthToken();
@@ -1811,7 +1899,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
     };
 
     const clim = (rep.climats || []).map(c => [esc(normDateHeureFR(c.dateHeure) || normHeure(c.heure)), esc(c.temp), esc(c.hygro), esc(c.lumens), esc(c.humTerreau), esc(c.ph), esc(c.eclairage), esc(c.arrosage), esc(c.remarque), esc(c.intervenant)]);
-    const anom = (rep.anomalies || []).map(a => [`${esc(normDateHeureFR(a.dateHeure || (a.date_entree + ' ' + a.heure_entree)))}`, esc(a.godet_num), esc(a.quantite), esc(a.statut_sortie), esc(a.autres_constats), esc(a.intervenant_entree)]);
+    const anom = (rep.anomalies || []).map(a => [`${esc(normDateHeureFR(a.dateHeure || (a.date_entree + ' ' + a.heure_entree)))}`, esc(a.godet_num), esc(a.quantite), esc(a.statut_sortie), esc(estTransfert(a) ? 'TRANSFERT — ' + a.autres_constats : a.autres_constats), esc(a.intervenant_entree)]);
     const p = rep.plant || {};
     const bilan = p.hasBilan ? [[esc(p.initial), esc(p.isoles), esc(p.morts), esc(p.surveillance), esc(p.distribuesJour), esc(p.sains), esc(p.intervenant), esc(p.observations)]] : [];
     const acc = (rep.acclimatation || []).map(a => [esc(a.num_plante), val(a.taille_cm), val(a.nb_feuilles), esc(a.couleur_feuilles), esc(a.aspect_tige), esc(a.vigueur), val(a.temp_substrat), val(a.hum_substrat), val(a.ph_substrat)]);
@@ -1836,7 +1924,13 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
       $('kpi-morts').textContent = has ? k.morts : '--';
       $('kpi-distrib').textContent = has ? k.distribues : '0';
       $('kpi-rate').textContent = has ? k.taux + '%' : '--';
-      $('kpi-formula').textContent = has ? `${k.initial} initial − ${k.morts} morts − ${k.surveillance} surveillance − ${k.distribues} distribués = ${k.sainsRaw} sains` : '';
+      const mv = [];
+      if (k.recus > 0) mv.push(`+ ${k.recus} reçus d'une autre serre`);
+      if (k.transferes > 0) mv.push(`− ${k.transferes} transférés vers une autre serre`);
+      if (k.distribues > 0) mv.push(`− ${k.distribues} distribués`);
+      $('kpi-formula').textContent = has
+        ? `${k.initial} initial ${mv.length ? ' ' + mv.join(' ') : ''} − ${k.morts} morts − ${k.surveillance} surveillance = ${k.sainsRaw} sains`
+        : '';
       $('kpi-time-label').textContent = 'Mis à jour ' + localHHmm();
 
       const pill = $('lot-status-pill');
@@ -2179,6 +2273,190 @@ async function printPotLabels() {
     await loadSurvList();
   }
 
+  /* ---------- ONGLET TRANSFERT (v3.9) : situation des lots + journal ---------- */
+
+  /* Panneau « Situation des deux lots » : effectifs, ce que chacun a donné / reçu,
+     et ses relevés encore sous surveillance. */
+  function rendreSituationLots() {
+    const box = $('trans-situation');
+    if (!box) return;
+    if (!etatSerres.length) { box.innerHTML = '<p class="text-sm text-slate-500">Aucune serre configurée.</p>'; return; }
+    box.innerHTML = etatSerres.map(x => {
+      const ligne = (lab, val, cls) => `<div class="flex justify-between border-b border-slate-100 py-0.5"><span class="text-slate-600">${lab}</span><b class="${cls}">${val}</b></div>`;
+      return `<div class="border-2 rounded-xl p-3 ${x.hasLot ? 'border-emerald-300 bg-emerald-50' : 'border-slate-300 bg-slate-50'}">
+        <p class="font-black text-slate-900">${esc(x.serre)}</p>
+        <p class="text-[11px] text-slate-600 mb-1">${x.hasLot ? 'Lot ' + esc(x.lot_id) : 'Aucun lot en cours'}</p>
+        ${x.hasLot ? ligne('Culture saine', x.sains, 'text-emerald-900')
+          + ligne('Sous surveillance', x.surveillance, 'text-amber-800')
+          + ligne('Morts (pertes)', x.morts, 'text-red-800')
+          + ligne('Donné à l’autre serre', x.transferesDonnes || 0, 'text-indigo-900')
+          + ligne('Reçu de l’autre serre', x.transferesRecus || 0, 'text-indigo-900')
+          + `<p class="text-[11px] text-slate-600 mt-1">${esc(x.detailDonnes || '')} ${esc(x.detailRecus || '')}</p>`
+          + `<p class="text-[11px] text-slate-500">Effectif de référence : ${x.initial} plants · viabilité ${x.taux} %</p>`
+          : '<p class="text-sm text-slate-600">Serre libre : elle peut recevoir des plants.</p>'}
+      </div>`;
+    }).join('');
+  }
+
+  /* Journal des transferts : lu dans Journal_Sorties (statut « Transféré ») */
+  let journalTransferts = [];
+  async function chargerJournalTransferts() {
+    const box = $('trans-journal');
+    if (!box) return;
+    try {
+      const d = await getJSON({ action: 'getJournalTransferts' }, 20000);
+      journalTransferts = d.items || [];
+    } catch (e) { journalTransferts = []; }
+    const sel = $('trans-journal-serre');
+    if (sel && sel.options.length <= 1) {
+      const connues = [...new Set(journalTransferts.map(t => t.serre_arrivee).concat(journalTransferts.map(t => t.serre_depart)))].filter(Boolean).sort();
+      connues.forEach(n => { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); });
+    }
+    const filtre = sel ? sel.value : '';
+    const items = journalTransferts.filter(t => !filtre || t.serre_depart === filtre || t.serre_arrivee === filtre);
+    if (!items.length) {
+      box.innerHTML = '<p class="text-sm text-slate-500 italic">Aucun transfert enregistré.</p>';
+      return;
+    }
+    box.innerHTML = `<table class="w-full text-[11px] border-collapse">
+      <thead><tr class="bg-slate-100 text-slate-700">
+        <th class="border p-1 text-left">Date</th><th class="border p-1 text-left">Heure</th>
+        <th class="border p-1 text-left">Sens</th><th class="border p-1 text-left">Nature</th>
+        <th class="border p-1 text-right">Plants</th><th class="border p-1 text-left">Godet</th>
+        <th class="border p-1 text-left">Relevé d'origine</th>
+      </tr></thead><tbody>
+      ${items.map(t => `<tr class="${t.nature === 'Sous surveillance' ? 'bg-indigo-50' : 'bg-sky-50'}">
+        <td class="border p-1">${esc(t.date || '-')}</td>
+        <td class="border p-1 font-mono">${esc(t.heure || '-')}</td>
+        <td class="border p-1 font-bold">${esc(t.serre_depart || '?')} → ${esc(t.serre_arrivee || '?')}</td>
+        <td class="border p-1">${esc(t.nature)}</td>
+        <td class="border p-1 text-right font-black">${esc(t.quantite)}</td>
+        <td class="border p-1">${esc(t.godet)}</td>
+        <td class="border p-1">${esc(t.releve || '-')}</td>
+      </tr>`).join('')}
+      </tbody></table>
+      <p class="text-[11px] text-slate-600 mt-1">${items.length} transfert(s) · total ${items.reduce((n, t) => n + Number(t.quantite || 0), 0)} plant(s)</p>`;
+  }
+
+  /* ---------- TRANSFERT DE PLANTS ENTRE SERRES (v3.9) ---------- */
+  /* true si la ligne de Suivi_Anomalies est un transfert (jamais une perte) */
+  const estTransfert = (a) => /^transf/i.test(String((a && a.statut_sortie) || '')) || /^transf/i.test(String((a && a.action) || ''));
+  let etatSerres = [];
+
+  async function chargerEtatSerres() {
+    try {
+      const d = await getJSON({ action: 'getEtatSerres' }, 20000);
+      etatSerres = d.serres || [];
+    } catch (e) { etatSerres = []; }
+    const src = $('trans-src'), dst = $('trans-dst');
+    if (!src || !dst) return;
+    const actuelle = $('global-serre').value;
+    const opt = (s) => `<option value="${esc(s.serre)}">${esc(s.serre)}${s.hasLot ? ' — ' + esc(s.sains) + ' plant(s) sain(s)' : ' — serre libre'}</option>`;
+    src.innerHTML = etatSerres.map(opt).join('') || '<option value="">Aucune serre</option>';
+    dst.innerHTML = etatSerres.map(opt).join('') || '<option value="">Aucune serre</option>';
+    if (actuelle) src.value = actuelle;
+    const autre = etatSerres.find(s => s.serre !== src.value);
+    if (autre) dst.value = autre.serre;
+    if ($('trans-date') && !$('trans-date').value) $('trans-date').value = localISODate();
+    majTransfertInfo();
+    chargerSourcesTransfert();
+    rendreSituationLots();
+  }
+
+  function serreInfo(nom) { return etatSerres.find(s => s.serre === nom) || null; }
+
+  /* Ce que la serre de départ peut donner : ses relevés encore en cours
+     (plants sous surveillance) + ses plants sains. */
+  let transLignes = [];
+  async function chargerSourcesTransfert() {
+    const sel = $('trans-source');
+    if (!sel) return;
+    const serre = $('trans-src').value;
+    if (!serre) { sel.innerHTML = '<option value="">—</option>'; transLignes = []; return; }
+    try {
+      const d = await getJSON({ action: 'getEtatTransfert', serre: serre }, 20000);
+      transLignes = d.lignes || [];
+    } catch (e) { transLignes = []; }
+    if (!transLignes.length) {
+      sel.innerHTML = '<option value="">Aucun plant à transférer</option>';
+    } else {
+      sel.innerHTML = transLignes.map(l =>
+        `<option value="${esc(l.id)}">${esc(l.label)} — ${esc(l.dispo)} plant(s)</option>`).join('');
+    }
+    majTransfertInfo();
+  }
+
+  function majTransfertInfo() {
+    const sSrc = serreInfo($('trans-src').value), sDst = serreInfo($('trans-dst').value);
+    const qte = parseInt($('trans-qte').value) || 0;
+    const ligne = transLignes.find(l => l.id === ($('trans-source') ? $('trans-source').value : '')) || null;
+    const dispo = ligne ? ligne.dispo : (sSrc ? sSrc.sains : 0);
+    const versSurv = ($('trans-cible') ? $('trans-cible').value : 'surveillance') === 'surveillance';
+    const bilan = (x) => {
+      const p = [];
+      if (x.transferesDonnes) p.push(`${x.transferesDonnes} donné(s)${x.detailDonnes ? ' (' + x.detailDonnes + ')' : ''}`);
+      if (x.transferesRecus) p.push(`${x.transferesRecus} reçu(s)${x.detailRecus ? ' (' + x.detailRecus + ')' : ''}`);
+      return p.length ? ' · ' + p.join(' · ') : '';
+    };
+    $('trans-src-info').textContent = sSrc
+      ? (sSrc.hasLot ? `Lot ${sSrc.lot_id} — ${sSrc.sains} plant(s) sain(s) disponible(s)${bilan(sSrc)}` : 'Serre libre : aucun plant à transférer')
+      : '—';
+    $('trans-dst-info').textContent = sDst
+      ? (sDst.hasLot ? `Lot ${sDst.lot_id} — ${sDst.sains} plant(s) sain(s)${bilan(sDst)}` : 'Serre libre : un lot sera ouvert avec les plants reçus')
+      : '—';
+
+    /* contrôle immédiat, avant d'enregistrer */
+    let err = '';
+    if ($('trans-src').value === $('trans-dst').value) err = "La serre d'arrivée doit être différente de la serre de départ.";
+    else if (!sSrc || !sSrc.hasLot) err = "Aucun lot en cours sur la serre de départ.";
+    else if (qte < 1) err = 'Indiquez un nombre de plants supérieur à 0.';
+    else if (!ligne) err = 'Choisissez ce que vous transférez.';
+    else if (qte > dispo) err = `Seulement ${dispo} plant(s) disponible(s) dans « ${ligne.label} ».`;
+    const box = $('trans-erreur');
+    if (box) { box.textContent = err; box.classList.toggle('hidden', !err); }
+
+    const ap = $('trans-apercu');
+    if (ap) {
+      ap.textContent = err ? '⚠ ' + err
+        : `${qte} plant(s) de « ${ligne.label} » quittent ${sSrc.serre}`
+        + ` et entrent dans ${sDst.hasLot ? 'le lot ' + sDst.lot_id : 'un nouveau lot'} ${sDst.serre} `
+        + (versSurv
+            ? `sous surveillance (relevé d'accueil) ; ${sSrc.serre} garde ${Math.max(0, dispo - qte)} plant(s) dans cette catégorie.`
+            : `comme plants sains (remis en culture saine) ; ${sSrc.serre} en garde ${Math.max(0, dispo - qte)}.`)
+        + ' Jamais comptés comme perdus — l’opération est annotée dans les rapports et les deux traçabilités.';
+    }
+    const btn = $('btn-transfert');
+    if (btn) btn.disabled = !!err;
+  }
+
+  async function confirmerTransfert() {
+    const ctx = requireSerreAgent(); if (!ctx) return;
+    const src = $('trans-src').value, dst = $('trans-dst').value;
+    const qte = parseInt($('trans-qte').value) || 0;
+    if (!src || !dst || qte < 1) return toast('Vérifiez la serre de départ, la serre d’arrivée et le nombre de plants.', 'err');
+    if (!confirm(`${qte} plant(s) vont être transférés de ${src} vers ${dst}.\n\nConfirmer ?`)) return;
+    const btn = $('btn-transfert'); btn.disabled = true;
+    try {
+      const sDst = serreInfo(dst);
+      const srcSel = $('trans-source') ? $('trans-source').value : '';
+      const ligne = transLignes.find(l => l.id === srcSel);
+      const r = await postData({ type: 'TRANSFERT', serre_source: src, serre_destination: dst,
+        releve_id: (ligne && ligne.type === 'releve') ? ligne.id : '',
+        cible: $('trans-cible') ? $('trans-cible').value : '',
+        lot_destination: sDst && sDst.hasLot ? sDst.lot_id : '',
+        quantite: qte, godet: $('trans-godet').value.trim(), motif: $('trans-motif').value.trim(),
+        intervenant: ctx.agent, date: $('trans-date').value || localISODate(), heure: localHHmm() });
+      toast((r && r.message) || `${qte} plant(s) transféré(s) de ${src} vers ${dst} ✔`);
+      $('trans-qte').value = 1; $('trans-godet').value = '';
+      await refreshSerre();
+      await chargerEtatSerres();
+      await chargerSourcesTransfert();
+      await chargerJournalTransferts().catch(() => {});
+      await loadSurvList().catch(() => {});
+    } catch (err) { toast('Transfert impossible : ' + err.message, 'err'); }
+    finally { btn.disabled = false; majTransfertInfo(); }
+  }
+
   /* ---------- MORTALITÉ : hors surveillance (création + sortie en une seule opération) ---------- */
   async function declareMortHorsSurveillance() {
     const ctx = requireSerreAgent(); if (!ctx) return;
@@ -2501,8 +2779,16 @@ async function printPotLabels() {
       lines.push(`📅 ${fr}${data.lot_id ? ' — lot ' + data.lot_id : ''}  •  Départ du lot : ${nb(cu.initial)} plants  •  Stock la veille : ${veille}`);
       lines.push(`Mouvements saisis ce jour : morts ${nb(mv.morts)} • surveillance ${nb(mv.surveillance)} • isolés ${nb(mv.isoles)} • distribués ${nb(mv.distribues)}`);
       if (p0.hasBilan) lines.push(`Bilan saisi ce jour : morts ${nb(p0.morts)} • surveillance ${nb(p0.surveillance)} • distribués ${nb(p0.distribuesJour)}`);
-      lines.push(`Cumuls à cette date : morts ${nb(cu.morts)} • sous surveillance ${nb(cu.surveillance)} • distribués ${nb(cu.distribues)}`);
-      lines.push(`✅ Reste en culture saine : ${cu.initial ? nb(cu.sains) : '--'}   ( ${nb(cu.initial)} − ${nb(cu.morts)} morts − ${nb(cu.surveillance)} surveillance − ${nb(cu.distribues)} distribués )`);
+      /* transferts du jour : ils ne sont ni des morts ni des distribués */
+      if (nb(data.transferesJour) || nb(data.recusJour)) {
+        lines.push(`Transferts du jour : ${nb(data.transferesJour)} plant(s) donné(s) à l'autre serre`
+          + (nb(data.transferesSurvJour) ? ` (dont ${nb(data.transferesSurvJour)} partis de la surveillance)` : '')
+          + (nb(data.recusJour) ? ` • ${nb(data.recusJour)} plant(s) reçu(s)` : '')
+          + (nb(data.recusSurvJour) ? ` (dont ${nb(data.recusSurvJour)} reçus sous surveillance)` : ''));
+        lines.push(`Surveillance à cette date : ${nb(cu.surveillance)} plant(s) — dont ceux partis en soins déduits.`);
+      }
+      lines.push(`Cumuls à cette date : morts ${nb(cu.morts)} • sous surveillance ${nb(cu.surveillance)} • distribués ${nb(cu.distribues)}${nb(cu.transferes) ? ' • transférés ' + nb(cu.transferes) : ''}${nb(cu.recus) ? ' • reçus ' + nb(cu.recus) : ''}`);
+      lines.push(`✅ Reste en culture saine : ${cu.initial ? nb(cu.sains) : '--'}   ( ${nb(cu.initial)}${nb(cu.recus) ? ' + ' + nb(cu.recus) + ' reçus' : ''} − ${nb(cu.morts)} morts − ${nb(cu.surveillance)} surveillance − ${nb(cu.distribues)} distribués${nb(cu.transferes) ? ' − ' + nb(cu.transferes) + ' transférés' : ''} )`);
       document.querySelectorAll('[data-recap]').forEach(el => { el.textContent = lines.join('\n'); });
 
       // ---- PRÉ-REMPLISSAGE DU BILAN (même logique que l'auto-remplissage permanent) ----
@@ -2514,6 +2800,8 @@ async function printPotLabels() {
       T('f1-ecl-debut', heureSeule(p.eclairageDebut) || '.......'); T('f1-ecl-fin', heureSeule(p.eclairageFin) || '.......');
       T('f1-init', p.initial ?? '-'); T('f1-isoles', p.isoles ?? 0); T('f1-morts', p.morts ?? 0);
       T('f1-surv', p.surveillance ?? '-'); T('f1-distrib', p.distribuesJour ?? 0); T('f1-sains', p.sains ?? '-');
+      T('f1-transfert', data.transferesJour ?? 0); T('f1-recu', data.recusJour ?? 0);
+      T('f1-transfert-surv', data.transferesSurvJour ?? 0);
       T('f1-agent', p.hasBilan ? p.intervenant : 'Aucun bilan');
       T('f1-obs', (p.observations && p.observations !== '-') ? p.observations : 'Aucune observation saisie.');
 
@@ -2543,7 +2831,7 @@ async function printPotLabels() {
         <td class="${cell} font-black font-mono text-center">${dash(a.quantiteOrigine !== undefined && a.quantiteOrigine !== null && a.quantiteOrigine !== '' ? a.quantiteOrigine : a.quantite)}</td>
         <td class="${cell}">${dash(a.maladie_foliaire)}</td><td class="${cell}">${dash(a.ravageurs)}</td>
         <td class="${cell}">${dash(a.pourriture_racines)}</td><td class="${cell}">${dash(a.stress_hydrique)}</td>
-        <td class="${cell} text-left">${dash(a.autres_constats)}</td><td class="${cell} text-left">${dash(a.mesures_sanitaires)}</td>
+        <td class="${cell} text-left">${estTransfert(a) ? '<b class="text-indigo-800">Transfert</b> — ' + dash(a.autres_constats) : dash(a.autres_constats)}</td><td class="${cell} text-left">${estTransfert(a) ? '—' : dash(a.mesures_sanitaires)}</td>
         <td class="${cell} font-bold ${a.statut_sortie === 'Mort' ? 'text-red-700' : a.statut_sortie === 'Sauvé' ? 'text-emerald-800' : ''}">${dash(a.statut_sortie)}<br><span class="font-mono font-normal">${dash(normDateHeureFR(a.date_sortie))}</span></td>
         <td class="${cell} font-black bg-amber-50">${perteHTML(a)}</td></tr>`).join('');
       for (let i = anoms.length; i < 6; i++) h3 += `<tr>${Array(12).fill(`<td class="${cell}">&nbsp;</td>`).join('')}</tr>`;
@@ -2645,11 +2933,14 @@ async function printPotLabels() {
         columnStyles: { 0: { cellWidth: 'auto' }, 1: { cellWidth: 30, halign: 'center', fontStyle: 'bold' }, 2: { cellWidth: 55 } },
         head: [['Quantité', 'Nombre', 'Intervenant technicien']],
         body: [
-          ['Nombre de vitro plants initial au démarrage', pdfDash(p.initial), { content: agent, rowSpan: 6, styles: { valign: 'middle', halign: 'center' } }],
+          ['Nombre de vitro plants initial au démarrage', pdfDash(p.initial), { content: agent, rowSpan: 8, styles: { valign: 'middle', halign: 'center' } }],
           ['Total vitro plants isolés ce jour', pdfDash(p.isoles)],
           ['Total vitro plants morts ce jour', pdfDash(p.morts)],
           ['Total vitro plants sous surveillance', pdfDash(p.surveillance)],
           ['Total vitro plants distribués ce jour', pdfDash(p.distribuesJour)],
+          ['Total vitro plants transférés vers une autre serre (dont sous surveillance)',
+           pdfDash(p.transferes) + (Number(p.transferesSurv) ? ' dont ' + p.transferesSurv + ' sous surveillance' : '')],
+          ["Total vitro plants reçus d'une autre serre", pdfDash(p.recus)],
           ['Total des vitro plants restant en culture saine', pdfDash(p.sains)]
         ]
       }));
@@ -2670,7 +2961,7 @@ async function printPotLabels() {
         pdfSafe(a.intervenant_entree), pdfDash(a.godet_num),
         pdfDash(a.quantiteOrigine !== undefined && a.quantiteOrigine !== null && a.quantiteOrigine !== '' ? a.quantiteOrigine : a.quantite),
         pdfDash(a.maladie_foliaire), pdfDash(a.ravageurs), pdfDash(a.pourriture_racines),
-        pdfDash(a.stress_hydrique), pdfSafe(a.autres_constats), pdfSafe(a.mesures_sanitaires),
+        pdfDash(a.stress_hydrique), pdfSafe(estTransfert(a) ? 'TRANSFERT — ' + a.autres_constats : a.autres_constats), pdfSafe(a.mesures_sanitaires),
         pdfDash(a.statut_sortie) + (a.date_sortie && a.date_sortie !== '-' ? '\n' + pdfDash(normDateHeureFR(a.date_sortie)) : ''),
         pdfPerte(a)
       ]);
@@ -2883,9 +3174,9 @@ async function printPotLabels() {
     /* on ne bloque plus l'affichage : l'onglet s'ouvre tout de suite, les chiffres
        arrivent derrière (avant, l'onglet attendait la réponse du serveur). */
     if (id === 'plants' && $('global-serre').value) { autoFillFiche1($('global-serre').value).catch(() => {}); }
-    ['clim', 'anom', 'plants', 'acclim', 'reports', 'admin'].forEach(k => {
+    ['clim', 'anom', 'transfert', 'plants', 'acclim', 'reports', 'admin'].forEach(k => {
       $(`tab-${k}`).classList.toggle('hidden', k !== id);
-      const b = $(`btn-${k}`);
+      const b = $(`btn-${k === 'transfert' ? 'transfert-onglet' : k}`);
       if (b) {
         b.classList.toggle('bg-white', k === id);
         b.classList.toggle('text-emerald-900', k === id);
@@ -2895,6 +3186,11 @@ async function printPotLabels() {
     });
     if (id === 'clim') $('c-heure').value = localHHmm();
     if (id === 'anom') await loadSurvList();
+    if (id === 'transfert') {
+      chargerEtatSerres().catch(() => {});
+      chargerJournalTransferts().catch(() => {});
+      updateKpi($('global-serre').value).catch(() => {});
+    }
     if (id === 'acclim') {
       try { restaurerAcclim(); } catch (e) {}
       accChargerHistorique();                 // affiche la dernière mesure de chaque plant
@@ -2915,5 +3211,5 @@ async function printPotLabels() {
     icons();
   }
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5ffa6240f2daa15',t:'MTc5NTU5OTE3Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5ffa6240f2daa15',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
