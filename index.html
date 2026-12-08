@@ -444,7 +444,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
           <h2 class="font-bold text-slate-900 flex items-center gap-2"><i data-lucide="clipboard-check" class="w-5 h-5 text-teal-700"></i>Pointage des effectifs</h2>
           <span id="pointage-date-pill" class="text-xs font-black px-2 py-1 rounded bg-teal-100 text-teal-900">—</span>
         </div>
-        <p class="text-sm text-slate-700">Deux chiffres par serre suffisent : <b>combien de plants sont dans la serre</b> et <b>combien sont sous surveillance</b>. À la validation, l'application <b>clôture les lots en cours</b> avec la mention « <b>Nouvelle répartition des lots</b> », <b>ouvre un nouveau lot</b> dans chaque serre pointée à l'effectif que vous venez de saisir, et crée un <b>relevé « En cours »</b> avec le nombre sous surveillance. Les plants déjà saisis après le comptage sont conservés. <b>Le comptage fait foi</b> : un total supérieur à l'effectif de référence n'est pas refusé — la référence du nouveau lot est remise à ce total.</p>
+        <p class="text-sm text-slate-700">Deux chiffres par serre suffisent : <b>combien de plants sont dans la serre</b> et <b>combien sont sous surveillance</b>. À la validation, l'application <b>clôture les lots en cours</b> avec la mention « <b>Nouvelle répartition des lots</b> », <b>ouvre un nouveau lot</b> dans chaque serre pointée à l'effectif que vous venez de saisir, et crée un <b>relevé « En cours »</b> avec le nombre sous surveillance. Toutes les surveillances en cours de la serre sont closes et reprises dans <b>un seul relevé</b> portant le nombre saisi. <b>Le comptage fait foi</b> : un total supérieur à l'effectif de référence n'est pas refusé — la référence du nouveau lot est remise à ce total.</p>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-1">
           <div><label class="lbl" for="pt-date">Date du pointage</label><input type="date" id="pt-date" class="inp" onchange="chargerPointageJour()"></div>
           <div class="flex items-end"><button type="button" onclick="chargerPointageJour()" class="btn-sm bg-teal-800 text-white w-full"><i data-lucide="refresh-cw" class="w-4 h-4"></i>Actualiser la comparaison</button></div>
@@ -1047,7 +1047,7 @@ body.print-pots #qr-print, body.print-pots #qr-print * {
   <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-6 z-[120] max-w-[92vw] px-4 py-3 rounded-xl shadow-lg text-base font-bold text-white"></div>
 
   <script>
-  const APP_VERSION = '3.9.9';     // ← doit correspondre au Code.gs déployé
+  const APP_VERSION = '3.9.10';     // ← doit correspondre au Code.gs déployé
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzxKJOSQxtaL7Pc5qyCA1tytnFjImffwT__8oeN-quJZgTU1D-Eamy1mqUVl7nU0dPmA/exec";
   const LOGO_CANDIDATES = ['logo.png', 'icon-192.png'];
   let LOGO = { src: null, data: null };
@@ -2454,10 +2454,10 @@ async function printPotLabels() {
         </div>
         <p class="text-[11px] text-slate-600">Effectif de référence du lot : <b>${esc(x.reference)}</b> — un total supérieur n'est pas bloqué pendant une nouvelle répartition.</p>
         <p class="text-[11px] text-slate-700 mt-1" id="pt-apercu-${idx}">—</p>
-        <label class="flex items-start gap-2 text-[11px] text-slate-800 mt-1">
-          <input type="checkbox" id="pt-surv-reinit-${idx}" checked class="mt-0.5 w-4 h-4">
-          <span><b>La surveillance est reprise en cours</b> : les plants déjà notés « En cours » après ce comptage sont conservés, le reste du nombre saisi est reporté dans un nouveau relevé. (Si un plant a été sauvé ou est mort depuis, il ne sera pas compté deux fois.)</span>
-        </label>
+        <p class="text-[11px] text-teal-900 mt-1 rounded border border-teal-300 bg-white p-1">
+          <b>Toutes les surveillances en cours de cette serre seront closes</b> et reprises dans <b>un seul nouveau relevé</b>
+          portant le nombre saisi ci-dessus. Rien n'est effacé : chaque ancien relevé garde sa date, son origine et ses sorties.
+        </p>
         <label class="flex items-start gap-2 text-[11px] text-slate-800">
           <input type="checkbox" id="pt-morts-reinit-${idx}" class="mt-0.5 w-4 h-4">
           <span><b>Remettre les pertes du jour à zéro</b> : à cocher si les pertes ont été saisies une première fois avec un mauvais chiffre — la ligne reste dans l'historique, marquée « Remplacé par le pointage ».</span>
@@ -2545,10 +2545,10 @@ async function printPotLabels() {
     if (!confirm(`Pointage du ${iso.split('-').reverse().join('/')} pour ${serre} :\n\n`
       + `${total} plant(s) dans la serre, dont ${surv} sous surveillance (${total - surv} en culture saine).\n\n`
       + `Cela va clôturer les lots en cours (« Nouvelle répartition des lots ») et ouvrir un nouveau lot `
-      + `à ${total} plants, avec un relevé « En cours » de ${surv} plant(s).\n\nConfirmer ?`)) return;
+      + `à ${total} plants, avec UN relevé « En cours » de ${surv} plant(s). `
+      + `Toutes les surveillances en cours de cette serre sont closes et reprises dans ce relevé.\n\nConfirmer ?`)) return;
     try {
       const reinit = [];
-      if ($(`pt-surv-reinit-${idx}`) && $(`pt-surv-reinit-${idx}`).checked) reinit.push('surv');
       if ($(`pt-morts-reinit-${idx}`) && $(`pt-morts-reinit-${idx}`).checked) reinit.push('morts');
       const r = await postData({ type: 'POINTAGE', serre: serre, date: iso, heure: localHHmm(),
         total_absent: total, surveillance_absent: surv, intervenant: ctx.agent,
@@ -3772,5 +3772,5 @@ async function printPotLabels() {
     icons();
   }
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6699dfa7847aeca',t:'MTc5NjcxMDMzMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6699dfa7847aeca',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a669a2bd887593c9',t:'MTc5NjcxMDUyNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a669a2bd887593c9',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
