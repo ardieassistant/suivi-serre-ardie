@@ -87,6 +87,16 @@
             <p class="text-[10px] font-bold uppercase text-teal-800">Distribués</p>
             <p class="text-xl font-black font-mono text-teal-900" id="suivi-distrib">--</p>
           </div>
+          <div id="carte-transf" class="hidden rounded-xl border-2 border-indigo-300 bg-indigo-50 p-2">
+            <p class="text-[10px] font-bold uppercase text-indigo-800">Transférés</p>
+            <p class="text-xl font-black font-mono text-indigo-900" id="suivi-transf">0</p>
+            <p class="text-[9px] text-indigo-800 leading-tight">vers une autre serre — hors pertes</p>
+          </div>
+          <div id="carte-recus" class="hidden rounded-xl border-2 border-sky-300 bg-sky-50 p-2">
+            <p class="text-[10px] font-bold uppercase text-sky-800">Reçus</p>
+            <p class="text-xl font-black font-mono text-sky-900" id="suivi-recus">0</p>
+            <p class="text-[9px] text-sky-800 leading-tight">d'une autre serre — entrés dans ce lot</p>
+          </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -107,7 +117,7 @@
         </div>
 
         <div id="bloc-releves" class="hidden">
-          <h3 class="text-xs font-black uppercase text-slate-600 mb-1">Relevés d'anomalie (surveillance)</h3>
+          <h3 class="text-xs font-black uppercase text-slate-600 mb-1">Relevés d'anomalie et transferts</h3>
           <div class="overflow-x-auto">
             <table class="w-full text-[11px] border-collapse">
               <thead>
@@ -117,6 +127,7 @@
                   <th class="text-right p-1.5 border">Plants concernés</th>
                   <th class="text-right p-1.5 border">Morts</th>
                   <th class="text-right p-1.5 border">Sauvés</th>
+                  <th class="text-right p-1.5 border">Transférés</th>
                   <th class="text-right p-1.5 border">Encore sous surveillance</th>
                   <th class="text-left p-1.5 border">Statut</th>
                 </tr>
@@ -221,6 +232,7 @@
       ANOMALIE_IN:  { icon: '🟡', cls: 'bg-amber-50 border-amber-300 font-medium' },
       POT_SAUVE:    { icon: '🟢', cls: 'bg-emerald-50 border-emerald-400 font-bold text-emerald-950' },
       POT_MORT:     { icon: '🔴', cls: 'bg-red-50 border-red-400 font-bold text-red-950' },
+      TRANSFERT:    { icon: '🔀', cls: 'bg-indigo-50 border-indigo-400 font-bold text-indigo-950' },
       ACCLIM:       { icon: '📏', cls: 'bg-blue-50 border-blue-300' },
       DISTRIBUTION: { icon: '🚚', cls: 'bg-teal-50 border-teal-300' },
       FIN:          { icon: '📦', cls: 'bg-slate-100 border-slate-400' }
@@ -298,6 +310,14 @@
       setText('kpi-surv', kpi.surveillance);
       setText('kpi-morts', kpi.morts);
       setText('kpi-distrib', kpi.distribues ?? 0);
+      const kt = document.getElementById('suivi-transf');
+      if (kt) { kt.textContent = kpi.transferes ?? 0; }
+      const ct = document.getElementById('carte-transf');
+      if (ct) ct.classList.toggle('hidden', !(kpi.transferes > 0));
+      const kr = document.getElementById('suivi-recus');
+      if (kr) { kr.textContent = kpi.recus ?? 0; }
+      const cr = document.getElementById('carte-recus');
+      if (cr) cr.classList.toggle('hidden', !(kpi.recus > 0));
       let rate = kpi.taux;
       if (rate === undefined || rate === null || rate === '') {
         const init = Number(kpi.initial || lot.initial) || 0;
@@ -361,12 +381,18 @@
 
       const tbody = $('suivi-mouvements');
       tbody.innerHTML = mouvements.map(m => {
-        const mort = String(m.type).toUpperCase() === 'MORT';
-        const cls = mort ? 'bg-red-50 text-red-950' : 'bg-emerald-50 text-emerald-950';
+        const type = String(m.type).toUpperCase();
+        const mort = type === 'MORT', transf = type === 'TRANSFERT', recu = type === 'RECU';
+        const cls = mort ? 'bg-red-50 text-red-950'
+                  : (transf ? 'bg-indigo-50 text-indigo-950'
+                  : (recu ? 'bg-sky-50 text-sky-950' : 'bg-emerald-50 text-emerald-950'));
+        const lib = mort ? '🔴 Mort'
+                  : (transf ? '🔀 Transféré' + (m.vers ? ' → ' + esc(m.vers) : '')
+                  : (recu ? '📥 Reçu de ' + esc(m.vers || 'une autre serre') : '🟢 Sauvé'));
         return `<tr class="border ${cls}">
           <td class="p-1.5 border">${esc(normDateFR(m.date))}</td>
           <td class="p-1.5 border font-mono">${esc(normHeure(m.heure) || '--')}</td>
-          <td class="p-1.5 border font-bold">${mort ? '🔴 Mort' : '🟢 Sauvé'}</td>
+          <td class="p-1.5 border font-bold">${lib}</td>
           <td class="p-1.5 border">${esc(m.godet || '-')}</td>
           <td class="p-1.5 border text-right font-black">${esc(m.quantite)}</td>
           <td class="p-1.5 border text-right">${m.restant > 0 ? esc(m.restant) : 'clôturé'}</td>
@@ -380,7 +406,7 @@
           const st = String(r.statut || '').toLowerCase();
           const col = st === 'mort' ? 'text-red-800 font-black' : (st === 'en cours' ? 'text-amber-800 font-bold' : 'text-emerald-800 font-bold');
           /* incohérence signalée plutôt que masquée (v3.8) */
-          const ecart = Number(r.quantiteOrigine) - Number(r.morts) - Number(r.sauves) - Number(r.reste);
+          const ecart = Number(r.quantiteOrigine) - Number(r.morts) - Number(r.sauves) - Number(r.transferes || 0) - Number(r.reste);
           const alerte = (ecart !== 0)
             ? `<div class="text-[9px] font-normal text-slate-500">${ecart > 0 ? ecart + ' plant(s) non justifié(s)' : 'incohérence de ' + Math.abs(ecart) + ' plant(s)'}</div>`
             : '';
@@ -390,6 +416,7 @@
             <td class="p-1.5 border text-right">${esc(r.quantiteOrigine)}${alerte}</td>
             <td class="p-1.5 border text-right text-red-800">${esc(r.morts)}</td>
             <td class="p-1.5 border text-right text-emerald-800">${esc(r.sauves)}</td>
+            <td class="p-1.5 border text-right text-indigo-800">${esc(r.transferes || 0)}</td>
             <td class="p-1.5 border text-right font-black">${esc(r.reste)}</td>
             <td class="p-1.5 border ${col}">${esc(r.statut)}</td>
           </tr>`;
@@ -399,12 +426,12 @@
       const now = new Date();
       const nowFR = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear()
                   + ' à ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-      setText('generated', 'Données consultées le ' + nowFR + ' · passeport v3.8');
+      setText('generated', 'Données consultées le ' + nowFR + ' · passeport v3.9');
     }
 
     $('btn-retry').addEventListener('click', load);
     window.addEventListener('hashchange', load);
     window.addEventListener('DOMContentLoaded', load);
   </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a5ff75238b1d33e5',t:'MTc5NTU5NzE2OQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a5ff75238b1d33e5',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
